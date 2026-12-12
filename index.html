@@ -60,6 +60,7 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
   <button data-m=".6">Curto</button><button data-m="1" class="on">Médio</button><button data-m="1.5">Longo</button>
   <span style="margin-left:10px">Pausa entre:</span><span id="restc" style="display:contents"><button data-r="5">5 s</button><button data-r="10">10 s</button><button data-r="15">15 s</button></span>
  </div>
+ <div class="pace" style="margin-top:12px"><button id="campen" style="background:#1f8a8a;color:#fff;min-height:48px;padding:0 18px;border-radius:14px;font-weight:900">🚶 Caminhada, GPS e plano semanal</button></div>
  <div class="grid" id="routines"></div>
 </header>
 
@@ -417,6 +418,7 @@ tracks=[...BUILT];setMode(mmode);loadTracks();updMbtn();
 
 }
 </script>
+<script src="caminhada.js" defer></script>
 <div id="instbar" hidden style="position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;display:flex;gap:10px;align-items:center;background:#e8603c;color:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.25);font:700 15px/1.3 Nunito,system-ui,sans-serif">
 <img src="icons/icon-192.png" alt="" width="40" height="40" style="border-radius:10px">
 <span id="insttxt" style="flex:1">Coloque o Alonga na tela do seu celular</span>
