@@ -84,7 +84,8 @@
   #camwrap .ban{width:100%;border-radius:20px;display:block;margin:10px 0 14px}
   #camwrap .card{background:var(--card,#fff);border:1px solid var(--line,#efe4dc);border-radius:20px;padding:16px;margin:0 0 14px}
   #camwrap .card h3{margin:0 0 8px;font-size:18px;font-weight:900}
-  #camwrap .big{font-size:44px;font-weight:900;color:#1f8a8a;line-height:1}
+  #camwrap .big{font-size:44px;font-weight:900;color:#1f8a8a;line-height:1;background:transparent;padding:0;min-height:0;border:0;box-shadow:none;width:auto;height:auto;aspect-ratio:auto;display:block;margin:0;overflow:visible;border-radius:0}
+  [data-noite] #camwrap .ban{filter:brightness(.55) saturate(.75) hue-rotate(15deg)}
   #camwrap .muted{color:var(--soft,#6d5f6f);font-size:14px}
   #camwrap .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   #camwrap .btn{background:#1f8a8a;color:#fff;border:0;border-radius:14px;min-height:48px;padding:0 18px;font-weight:900;font-size:17px}

@@ -60,7 +60,22 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
   <button data-m=".6">Curto</button><button data-m="1" class="on">Médio</button><button data-m="1.5">Longo</button>
   <span style="margin-left:10px">Pausa entre:</span><span id="restc" style="display:contents"><button data-r="5">5 s</button><button data-r="10">10 s</button><button data-r="15">15 s</button></span>
  </div>
- <div class="pace" style="margin-top:12px"><button id="campen" style="background:#1f8a8a;color:#fff;min-height:48px;padding:0 18px;border-radius:14px;font-weight:900">🚶 Caminhada, GPS e plano semanal</button></div>
+ <div class="pace" style="margin-top:12px"><button id="campen" style="background:#1f8a8a;color:#fff;min-height:48px;padding:0 18px;border-radius:14px;font-weight:900">🚶 Caminhada, GPS e plano semanal</button> <button id="modobtn" style="min-height:48px;padding:0 16px;border-radius:14px;font-weight:900"></button></div>
+<script>
+(function(){
+  var K='alonga_modo', modos=['auto','dia','noite'], nomes={auto:'🌗 Automático',dia:'☀️ Dia',noite:'🌙 Noite'};
+  var m; try{m=localStorage.getItem(K)}catch(e){} if(modos.indexOf(m)<0)m='auto';
+  var meta=document.querySelector('meta[name=theme-color]');
+  function aplicar(){
+    var h=new Date().getHours(), noite=m==='noite'||(m==='auto'&&(h>=18||h<6));
+    document.documentElement.style.colorScheme=noite?'dark':'light';document.documentElement.toggleAttribute('data-noite',noite);
+    if(meta)meta.setAttribute('content',noite?'#16131c':'#e8603c');
+    var b=document.getElementById('modobtn'); if(b){b.textContent=nomes[m];b.title='Trocar modo dia/noite';}
+  }
+  document.getElementById('modobtn').onclick=function(){m=modos[(modos.indexOf(m)+1)%3];try{localStorage.setItem(K,m)}catch(e){}aplicar();};
+  aplicar(); setInterval(aplicar,60000);
+})();
+</script>
  <div class="grid" id="routines"></div>
 </header>
 
