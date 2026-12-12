@@ -19,7 +19,7 @@
   };
   const thin = pts => { if (pts.length <= 600) return pts; const k = Math.ceil(pts.length / 600); return pts.filter((_, i) => i % k === 0 || i === pts.length - 1); };
 
-  let cfg = Object.assign({ start: today(), morning: '07:00', evening: '19:00', perWeek: 4, base: 1, stretch: {}, walked: {}, notified: {} }, load(KC, {}));
+  let cfg = Object.assign({ start: today(), morning: '07:00', evening: '19:00', perWeek: 4, base: 1, prog: 'livre', progStart: today(), stretch: {}, walked: {}, notified: {} }, load(KC, {}));
   let walks = load(KW, []);
   const persist = () => { save(KC, cfg); save(KW, walks); };
 
@@ -29,6 +29,43 @@
     const ws = addDays(cfg.start, w * 7);
     const per = Math.min(5, r1(cfg.base * Math.pow(1.1, w)));
     return { w, ws, per, target: r1(per * cfg.perWeek) };
+  }
+  const PROGS = {
+    leve: { nome: 'Caminhada leve', sub: 'Para começar devagar', semanas: [
+      { dias: 4, txt: '15 min (~1 km) em ritmo de conversa' },
+      { dias: 4, txt: '20 min (~1,3 km) em ritmo de conversa' },
+      { dias: 5, txt: '20 min em ritmo de conversa' },
+      { dias: 5, txt: '25 a 30 min (~2 km)' }] },
+    ritmo: { nome: 'Ganhar ritmo', sub: 'Caminhar mais e um pouco mais rápido', semanas: [
+      { dias: 5, txt: '30 min em ritmo de conversa' },
+      { dias: 5, txt: '30 min com 3 trechos de 1 min mais rápido', iv: { a: 'Mais rápido', as: 60, b: 'Ritmo de conversa', bs: 240, n: 3 } },
+      { dias: 5, txt: '35 min (1 dia no fim de semana: 45 min)' },
+      { dias: 5, txt: '40 min (1 dia no fim de semana: 50 min)' }] },
+    trote: { nome: 'Caminhar e trotar', sub: 'Rumo aos 5 km, em dias alternados', semanas: [
+      { dias: 3, txt: '5 min andando + 8× (1 min trote + 2 min andando)', iv: { a: 'Trote', as: 60, b: 'Caminhe', bs: 120, n: 8 } },
+      { dias: 3, txt: '5 min andando + 6× (2 min trote + 2 min andando)', iv: { a: 'Trote', as: 120, b: 'Caminhe', bs: 120, n: 6 } },
+      { dias: 3, txt: '5 min andando + 5× (3 min trote + 1,5 min andando)', iv: { a: 'Trote', as: 180, b: 'Caminhe', bs: 90, n: 5 } },
+      { dias: 3, txt: '5 min andando + 4× (5 min trote + 2 min andando)', iv: { a: 'Trote', as: 300, b: 'Caminhe', bs: 120, n: 4 } }] }
+  };
+  function progInfo(day) {
+    const P = PROGS[cfg.prog]; if (!P) return null;
+    const w = Math.max(0, Math.floor(dayDiff(cfg.progStart, day) / 7));
+    const ws = addDays(cfg.progStart, w * 7);
+    return { P, w, ws, fim: w >= P.semanas.length, S: P.semanas[Math.min(w, P.semanas.length - 1)] };
+  }
+  // fase do intervalo: aquecimento 5 min, ciclos, depois desaquecer
+  function fase(sec, iv) {
+    const WU = 300;
+    if (sec < WU) return { nome: 'Aquecimento andando', rest: WU - sec, k: 'wu' };
+    let t = sec - WU; const ciclo = iv.as + iv.bs;
+    const i = Math.floor(t / ciclo);
+    if (i >= iv.n) return { nome: 'Desaqueça andando', rest: 0, k: 'cd' };
+    t -= i * ciclo;
+    return t < iv.as ? { nome: iv.a + ' (' + (i + 1) + '/' + iv.n + ')', rest: iv.as - t, k: 'a' + i } : { nome: iv.b, rest: ciclo - t, k: 'b' + i };
+  }
+  function falar(t) {
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+    try { const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
   }
   const kmBetween = (a, b) => walks.filter(x => x.d >= a && x.d < b).reduce((s, x) => s + x.km, 0);
   const countBetween = (a, b) => walks.filter(x => x.d >= a && x.d < b).length;
@@ -77,7 +114,7 @@
     </div>`;
   document.body.appendChild(wrap);
   const V = $('#v', wrap);
-  let tab = 'hoje', running = false, watchId = null, pts = [], km = 0, last = null, t0 = 0, ticker = null, wl = null;
+  let lastFase = null, tab = 'hoje', running = false, watchId = null, pts = [], km = 0, last = null, t0 = 0, ticker = null, wl = null;
 
   function open(t) { wrap.classList.add('on'); show(t || 'hoje'); }
   function show(t) {
@@ -100,15 +137,11 @@
         </div>
         <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
         <div class="row" style="justify-content:space-between">
-          <div><b>Caminhar à noite</b><div class="muted">meta de hoje: <b>${wi.per} km</b> · no horário: <input type="time" id="te" value="${cfg.evening}"></div></div>
+          <div><b>Caminhar à noite</b><div class="muted">${metaHoje()} · no horário: <input type="time" id="te" value="${cfg.evening}"></div></div>
           <button class="btn ${walkedToday ? 'ghost' : ''}" id="gowalk">${walkedToday ? '✓ Caminhou hoje' : 'Começar'}</button>
         </div>
       </div>
-      <div class="card"><h3>Esta semana</h3>
-        <div class="big">${r1(kmBetween(wi.ws, addDays(wi.ws, 7)))} <span style="font-size:20px">/ ${wi.target} km</span></div>
-        <div class="bar"><i style="width:${Math.min(100, 100 * kmBetween(wi.ws, addDays(wi.ws, 7)) / wi.target)}%"></i></div>
-        <div class="muted">${countBetween(wi.ws, addDays(wi.ws, 7))} de ${cfg.perWeek} caminhadas · semana ${wi.w + 1}</div>
-      </div>
+      ${semanaCard(d, wi)}
       <div class="card"><h3>Lembretes</h3>
         <p class="muted">Os lembretes aparecem enquanto o Alonga estiver aberto no celular.</p>
         <button class="btn ghost" id="notif">${'Notification' in window && Notification.permission === 'granted' ? '✓ Lembretes ativos' : 'Ativar lembretes'}</button>
@@ -120,6 +153,26 @@
     $('#notif', V).onclick = async () => { if ('Notification' in window) { await Notification.requestPermission(); hoje(); } };
   }
 
+  function metaHoje() {
+    const pi = progInfo(today());
+    if (!pi) return 'meta de hoje: <b>' + weekInfo(today()).per + ' km</b>';
+    if (pi.fim) return '<b>' + pi.P.nome + ' concluído!</b>';
+    return 'treino: <b>' + pi.S.txt + '</b>';
+  }
+  function semanaCard(d, wi) {
+    const pi = progInfo(d);
+    if (!pi) return `<div class="card"><h3>Esta semana</h3>
+        <div class="big">${r1(kmBetween(wi.ws, addDays(wi.ws, 7)))} <span style="font-size:20px">/ ${wi.target} km</span></div>
+        <div class="bar"><i style="width:${Math.min(100, 100 * kmBetween(wi.ws, addDays(wi.ws, 7)) / wi.target)}%"></i></div>
+        <div class="muted">${countBetween(wi.ws, addDays(wi.ws, 7))} de ${cfg.perWeek} caminhadas · semana ${wi.w + 1}</div></div>`;
+    if (pi.fim) return `<div class="card"><h3>🏆 ${pi.P.nome} concluído</h3><p class="muted">Você terminou as 4 semanas. Na aba Plano, repita o plano ou passe para o próximo.</p></div>`;
+    const feitos = countBetween(pi.ws, addDays(pi.ws, 7));
+    return `<div class="card"><h3>${pi.P.nome} · semana ${pi.w + 1} de 4</h3>
+        <div class="big">${feitos} <span style="font-size:20px">/ ${pi.S.dias} treinos</span></div>
+        <div class="bar"><i style="width:${Math.min(100, 100 * feitos / pi.S.dias)}%"></i></div>
+        <div class="muted">${pi.S.txt} · ${r1(kmBetween(pi.ws, addDays(pi.ws, 7)))} km na semana</div></div>`;
+  }
+
   // ---------- Caminhar ----------
   function walk() {
     const d = today(), wi = weekInfo(d);
@@ -129,7 +182,8 @@
           <div><div class="muted">Distância</div><div class="big" id="km">${km.toFixed(2)} <span style="font-size:20px">km</span></div></div>
           <div style="text-align:right"><div class="muted">Tempo</div><div class="big" style="font-size:30px" id="tt">00:00</div></div>
         </div>
-        <div class="muted" style="margin-top:6px">Ritmo: <b id="rp">--</b> · meta de hoje: <b>${wi.per} km</b></div>
+        <div class="muted" style="margin-top:6px">Ritmo: <b id="rp">--</b> · ${metaHoje()}</div>
+        <div id="ivbox"></div>
         <canvas class="live" id="lv" width="640" height="480"></canvas>
         <div class="msg" id="msg"></div>
         <div class="row" style="margin-top:8px">
@@ -149,6 +203,15 @@
     k.innerHTML = km.toFixed(2) + ' <span style="font-size:20px">km</span>';
     $('#tt', V).textContent = fmtT(dur);
     $('#rp', V).textContent = fmtPace(dur, km);
+    const pi = progInfo(today()), box = $('#ivbox', V);
+    if (box && pi && !pi.fim && pi.S.iv) {
+      if (!running) box.innerHTML = '<p class="muted" style="margin:8px 0 0">O app avisa por voz e vibração quando trocar entre ' + pi.S.iv.a.toLowerCase() + ' e caminhada.</p>';
+      else {
+        const f = fase(dur, pi.S.iv);
+        box.innerHTML = `<div style="margin-top:10px;padding:12px 14px;border-radius:14px;background:${f.k[0] === 'a' ? '#e8603c' : '#1f8a8a'};color:#fff;font-weight:900;font-size:22px;display:flex;justify-content:space-between"><span>${f.nome}</span><span>${f.rest ? fmtT(f.rest) : ''}</span></div>`;
+        if (f.k !== lastFase) { if (lastFase !== null) falar(f.nome.replace(/ \(.*/, '')); lastFase = f.k; }
+      }
+    } else if (box) box.innerHTML = '';
     drawRoute($('#lv', V), pts, '#e8603c', 'live');
   }
   async function keepAwake(on) {
@@ -159,7 +222,7 @@
   }
   function startWalk() {
     if (!navigator.geolocation) { msg('Este celular não tem GPS disponível.'); return; }
-    pts = []; km = 0; last = null; t0 = Date.now(); running = true;
+    pts = []; km = 0; last = null; t0 = Date.now(); running = true; lastFase = null;
     keepAwake(true);
     watchId = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     ticker = setInterval(render, 1000);
@@ -255,7 +318,39 @@
 
   // ---------- Plano ----------
   function plano() {
-    const d = today(), wi = weekInfo(d);
+    const d = today(), pi = progInfo(d);
+    const opts = [['livre', 'Livre (por km)', 'Você escolhe dias e km; sobe 10% por semana']].concat(Object.keys(PROGS).map(k => [k, PROGS[k].nome, PROGS[k].sub]));
+    const sel = `<div class="card"><h3>Escolha o plano</h3>${opts.map(o => `<button class="btn ${cfg.prog === o[0] ? '' : 'ghost'} pg" data-p="${o[0]}" style="width:100%;margin:0 0 8px;text-align:left;display:block;padding:10px 14px;min-height:56px">${cfg.prog === o[0] ? '✓ ' : ''}${o[1]}<div style="font-size:13px;font-weight:700;opacity:.8">${o[2]}</div></button>`).join('')}</div>`;
+    const dicas = `<div class="card"><h3>Dicas</h3><ul style="margin:0;padding-left:20px">
+        <li>De manhã: rotina <b>Manhã</b> do Alonga.</li>
+        <li>Antes de caminhar: 3 a 5 min bem leve para aquecer.</li>
+        <li>Depois: alongue panturrilha, posterior da coxa e quadril.</li>
+        <li>Ritmo certo: dá para conversar sem perder o fôlego.</li>
+        <li>Sentiu dor? Repita a semana em vez de avançar.</li>
+        <li>Tenha pelo menos 1 dia de descanso por semana.</li></ul></div>`;
+    const bind = () => V.querySelectorAll('.pg').forEach(b => b.onclick = () => {
+      if (b.dataset.p !== cfg.prog) { cfg.prog = b.dataset.p; cfg.progStart = d; persist(); }
+      plano();
+    });
+    if (pi) {
+      let rows = '';
+      pi.P.semanas.forEach((S, i) => {
+        const ws = addDays(cfg.progStart, i * 7), cur = i === pi.w;
+        const feitos = ws <= d ? countBetween(ws, addDays(ws, 7)) + '/' + S.dias : '—';
+        rows += `<tr style="${cur ? 'background:rgba(232,96,60,.12);font-weight:800' : ''}"><td>${i + 1}${cur ? ' ◀' : ''}</td><td>${S.dias}×</td><td>${S.txt}</td><td>${feitos}</td></tr>`;
+      });
+      V.innerHTML = sel + `<div class="card"><h3>${pi.P.nome}</h3>
+          <table><tr><th>Sem.</th><th>Dias</th><th>Treino</th><th>Feito</th></tr>${rows}</table>
+          ${pi.fim ? '<p><b>🏆 Plano concluído!</b> Repita ou escolha o próximo.</p>' : ''}
+          <div class="row" style="margin-top:10px"><button class="btn ghost" id="rst">Recomeçar da semana 1</button></div>
+          <p class="muted">Cada caminhada gravada conta como um treino da semana.</p></div>
+        <div class="card"><h3>Este mês</h3>
+          <div class="big">${r1(monthKm(d))} <span style="font-size:20px">km</span></div>
+          <div class="muted">${monthCount(d)} caminhadas em ${new Date().toLocaleDateString('pt-BR', { month: 'long' })}</div></div>` + dicas;
+      $('#rst', V).onclick = () => { cfg.progStart = d; persist(); plano(); };
+      bind(); return;
+    }
+    const wi = weekInfo(d);
     let rows = '';
     for (let i = 0; i < 4; i++) {
       const ws = addDays(cfg.start, (wi.w + i) * 7), we = addDays(ws, 7);
@@ -263,7 +358,7 @@
       const target = r1(per * cfg.perWeek), done = r1(kmBetween(ws, we));
       rows += `<tr><td>Semana ${wi.w + i + 1}</td><td>${per} km × ${cfg.perWeek}</td><td><b>${target} km</b></td><td>${i === 0 ? done + ' km' : (ws < d ? done + ' km' : '—')}</td></tr>`;
     }
-    V.innerHTML = `
+    V.innerHTML = sel + `
       <div class="card"><h3>Seu plano</h3>
         <div class="row" style="gap:12px">
           <label>Caminhadas por semana <select id="pw">${[2, 3, 4, 5, 6].map(n => `<option ${n === cfg.perWeek ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -277,7 +372,8 @@
       <div class="card"><h3>Este mês</h3>
         <div class="big">${r1(monthKm(d))} <span style="font-size:20px">km</span></div>
         <div class="muted">${monthCount(d)} caminhadas em ${new Date().toLocaleDateString('pt-BR', { month: 'long' })}</div>
-      </div>`;
+      </div>` + dicas;
+    bind();
     $('#pw', V).onchange = e => { cfg.perWeek = +e.target.value; persist(); plano(); };
     $('#pb', V).onchange = e => { cfg.base = +e.target.value; persist(); plano(); };
   }
