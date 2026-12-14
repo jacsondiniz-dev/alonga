@@ -133,7 +133,8 @@
   #diawrap .timer.on{display:flex}
   #diawrap ul{margin:0;padding-left:20px}
   #diawrap .big{font-size:40px;font-weight:900;color:#1f8a8a;line-height:1}
-  #diawrap .sheet{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:8px}
+  #diawrap .dxa{width:200px;height:200px;image-rendering:pixelated;display:block;margin:0 auto 10px;background:#fff;border-radius:14px}
+  #diawrap .dxs{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:8px}
   `;
   const stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);
   const wrap = document.createElement('div'); wrap.id = 'diawrap';
@@ -211,7 +212,7 @@
       <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${TREINOS[tr].n}</h3>
         <div class="seg">${['A', 'B'].map(t => `<button data-tr="${t}" class="${t === tr ? 'on' : ''}">${t}</button>`).join('')}</div></div>
         <div class="muted">${F.n}: <b>${F.series} séries × ${F.reps}</b> · descanso 60–90 s. ${F.desc}</div>
-        <div class="sheet"><b>Aquecimento (5 min):</b> caminhada leve ou marcha no lugar + 1 série bem leve do 1º exercício.</div>
+        <div class="dxs"><b>Aquecimento (5 min):</b> caminhada leve ou marcha no lugar + 1 série bem leve do 1º exercício.</div>
       </div>
       <div class="card">${TREINOS[tr].ex.map((id, i) => exCard(id, i, F, l)).join('')}
         <div class="timer" id="tmr"><span>Descanso</span><span id="tmrv">60</span><button class="btn sm ghost" id="tmrx">Pular</button></div>
@@ -224,7 +225,7 @@
       b.classList.toggle('on', !!l.sets[e][i]); if (l.sets[e][i]) descanso(e === 'prancha' || e === 'abdominal' ? 45 : 75);
     });
     V.querySelectorAll('[data-carga]').forEach(inp => inp.onchange = () => { st.carga[inp.dataset.carga] = inp.value; persist(); });
-    V.querySelectorAll('[data-como]').forEach(b => b.onclick = () => { const el = $('#c_' + b.dataset.como, V); el.hidden = !el.hidden; });
+    V.querySelectorAll('[data-como]').forEach(b => b.onclick = () => { const el = $('#c_' + b.dataset.como, V); el.hidden = !el.hidden; const a = el.querySelector('.dxa'); if (a && !a.src) a.src = a.dataset.src; });
     $('#tmrx', V).onclick = () => paraTimer();
     $('#fim', V).onclick = () => abrirRotina('pernas');
   }
@@ -236,7 +237,7 @@
         <div class="muted">Carga: <input data-carga="${id}" value="${(st.carga[id] || '').replace(/"/g, '')}" placeholder="${e.carga}" style="width:100%;margin-top:4px"></div>
         <div class="sets">${Array.from({ length: F.series }, (_, k) => `<button data-e="${id}" data-i="${k}" class="${feito[k] ? 'on' : ''}">${k + 1}ª</button>`).join('')}
           <button data-como="${id}" style="min-width:auto;padding:0 10px">Como fazer</button></div>
-        <div id="c_${id}" class="sheet" hidden><ol style="margin:0;padding-left:20px">${e.como.map(c => `<li>${c}</li>`).join('')}</ol><p style="margin:8px 0 0"><b>Atenção:</b> ${e.cuidado}</p></div>
+        <div id="c_${id}" class="dxs" hidden><img class="dxa" data-src="img/ex/anim/${id}.gif" alt="Animação: ${e.n}"><ol style="margin:0;padding-left:20px">${e.como.map(c => `<li>${c}</li>`).join('')}</ol><p style="margin:8px 0 0"><b>Atenção:</b> ${e.cuidado}</p></div>
       </div></div>`;
   }
   function descanso(s) {
